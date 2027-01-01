@@ -142,7 +142,7 @@ check('an unchanged connection state does not spam subscribers', () => {
 
 // ---- client module contract ---------------------------------------------
 
-const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8');
+const CLIENT = readFileSync(join(ROOT, 'client.js'), 'utf8').replace(/\r\n/g, '\n');
 
 check('the client registers a tab type before its body', () => {
   assert.match(CLIENT, /sidebarRightTabs\.register\(/);

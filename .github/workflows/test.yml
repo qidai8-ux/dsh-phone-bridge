@@ -18,6 +18,6 @@ jobs:
         run: |
           $dir = Join-Path $HOME '.dsh/profiles/desktop'
           New-Item -ItemType Directory -Force $dir | Out-Null
-          npm install --no-save --prefix $dir puppeteer-core@23.11.1
+          npm install --no-save --prefix $dir puppeteer-core@25.19.0
       - name: Run tests
         run: node test/all.mjs
