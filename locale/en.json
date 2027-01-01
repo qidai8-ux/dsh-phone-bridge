@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Phone bridge",
+    "description": "Control an Android phone over USB, Wi-Fi or USB tethering. The right sidebar can mirror the phone inside DSH and narrate each action the agent takes — \"tapping (540, 1200)…\" with its outcome — and a standalone touch console is available for the phone's own browser or a public tunnel."
+  }
+}

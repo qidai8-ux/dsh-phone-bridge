@@ -1,0 +1,52 @@
+{
+  "name": "dsh-phone-bridge",
+  "version": "1.1.1",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "author": "qidai8-ux",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/qidai8-ux/dsh-phone-bridge.git"
+  },
+  "description": "Control an Android phone from DeepSeek Harness over USB, Wi-Fi or USB tethering: agent tools, a standalone touch console, and a right-sidebar mirror that narrates every action while it happens.",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./icon": "./icon.svg",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "lib",
+    "web",
+    "vendor",
+    "locale",
+    "icon.svg",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "icon": "./icon.svg",
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-modules",
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-sidebar-right"
+      ]
+    },
+    "engines": {
+      "dsh": ">=0.2.0-rc.2"
+    }
+  },
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0"
+  }
+}

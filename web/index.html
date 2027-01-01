@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#0e1116" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="手机控制台" />
+<link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<title>手机投屏控制台</title>
+<style>
+/* ===== 设计令牌与基础元素 ===== */
+:root{ --bg:#0e1116;--panel:#161b22;--panel2:#1b2129;--panel3:#0f141b; --border:#232a35;--text:#e6edf3;--muted:#8b949e;--accent:#4f8cff; --accent-dim:#2b4f8f;--ok:#3fb950;--bad:#f85149;--warn:#d29922;--radius:12px;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text); font:14px/1.5 system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif; -webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+.hidden{display:none !important}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel2);border:1px solid var(--border); border-radius:9px;padding:8px 11px;transition:background .15s,border-color .15s,transform .06s}
+button:hover:not(:disabled){background:#202836;border-color:var(--accent-dim)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:var(--accent);color:#08111f;font-weight:600}
+button.primary:hover:not(:disabled){background:#6a9dff;border-color:#6a9dff}
+button.ghost{background:transparent}
+input,textarea{background:var(--panel3);border:1px solid var(--border);border-radius:9px; padding:9px 11px;width:100%;outline:none;transition:border-color .15s}
+input:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:38px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:#2b333f;border-radius:6px}
+::-webkit-scrollbar-track{background:transparent}
+.mono{font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace}
+
+/* ===== 登录层 ===== */
+.login-layer{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px; background:radial-gradient(1100px 560px at 50% -12%,#16202e,#0e1116 62%)}
+.login-card{width:min(380px,100%);display:grid;gap:12px;padding:22px;background:var(--panel); border:1px solid var(--border);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.login-card h1{margin:0;font-size:17px;font-weight:600}
+.login-card p{margin:0;color:var(--muted);font-size:12.5px;line-height:1.7}
+.login-err{margin:0;color:var(--bad);font-size:12.5px;min-height:18px}
+
+/* ===== 顶栏 ===== */
+.topbar{position:sticky;top:0;z-index:20;display:flex;flex-wrap:wrap;gap:10px; align-items:center;justify-content:space-between;padding:9px 14px; background:rgba(14,17,22,.94);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.logo{width:34px;height:34px;flex:none;border-radius:9px;display:grid;place-items:center; background:linear-gradient(150deg,#1f6feb,#4f8cff)}
+.brand-title{font-weight:600;font-size:14px}
+.brand-sub{font-size:11.5px;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;white-space:nowrap; border:1px solid var(--border);border-radius:999px;background:var(--panel); font-size:12px;color:var(--muted)}
+.chip b{color:var(--text);font-weight:500}
+.dot{width:8px;height:8px;flex:none;border-radius:50%;background:var(--muted)}
+.dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(63,185,80,.15)}
+.dot.bad{background:var(--bad);box-shadow:0 0 0 3px rgba(248,81,73,.15)}
+.dot.warn{background:var(--warn);box-shadow:0 0 0 3px rgba(210,153,34,.15)}
+.top-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* ===== 布局：窄屏上下堆叠，宽屏左右两栏 ===== */
+.main{display:grid;gap:14px;padding:14px;max-width:1560px;margin:0 auto;align-items:start}
+.col{display:grid;gap:14px;min-width:0}
+@media (min-width:920px){.main{grid-template-columns:minmax(0,1fr) 400px}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:var(--radius);padding:12px}
+.card-head{display:flex;align-items:center;justify-content:space-between;gap:8px; margin:0 0 10px;font-size:12px;letter-spacing:.06em;color:var(--muted)}
+.card-head .hint{letter-spacing:0;color:#6b7480}
+.row{display:flex;gap:8px;align-items:stretch}
+.row > input{flex:1;min-width:0}
+.row > button{flex:none}
+
+/* ===== 画面区 ===== */
+.stage-wrap{position:relative;display:flex;padding:10px;min-height:240px; background:#0b0e13;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+/* 桌面宽屏：让画面区吃掉高度，别在下面留一大片空白 */
+@media (min-width:920px){.stage-wrap{min-height:min(74vh, 720px)}}
+.stage{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
+#screen{display:block;max-width:100%;max-height:74vh;border-radius:8px;touch-action:none; user-select:none;-webkit-user-select:none;-webkit-user-drag:none;-webkit-touch-callout:none; cursor:crosshair;background:#0b0e13}
+/* 还没有第一帧时不要渲染 <img>，否则浏览器会画出「破图」图标 */
+#screen:not([src]){display:none}
+#screen[src=""]{display:none}
+@media (max-width:919px){
+  /* 竖屏时画面是整个页面的主角：让宽度决定尺寸，别用 58vh 把它锁成一条窄带
+     （那样 48dp 的按钮会缩到不足 10 CSS px，点不中）。高度自适应、页面可滚。 */
+  #screen{max-height:none;width:100%}
+  #stageWrap{padding:6px}
+}
+/* 横屏（尤其手机上）：顶栏收窄，保证画面和控制键同屏 */
+@media (max-height:520px){
+  .topbar{padding:6px 10px;gap:6px}
+  .st-chips{gap:5px}
+  .st-chip{font-size:11px;padding:2px 7px}
+  .title{font-size:14px}
+  #screen{max-height:none}
+}
+.overlay{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column; align-items:center;justify-content:center;gap:12px;padding:18px;text-align:center; background:rgba(11,14,19,.86);backdrop-filter:blur(3px)}
+.overlay .title{font-size:14px;font-weight:600}
+.overlay .desc{font-size:12.5px;color:var(--muted);max-width:340px;line-height:1.7}
+.spinner{width:26px;height:26px;border-radius:50%;border:2.5px solid #2b333f; border-top-color:var(--accent);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.empty{margin:auto;padding:8px 6px;max-width:430px;text-align:left}
+.empty h2{margin:0 0 6px;font-size:15px}
+.empty p{margin:0 0 10px;color:var(--muted);font-size:12.5px}
+.empty ol{margin:0 0 14px;padding-left:20px;color:var(--muted);font-size:12.5px;line-height:1.9}
+.empty ol b{color:var(--text);font-weight:500}
+.empty-actions{display:flex;flex-wrap:wrap;gap:8px}
+.stage-meta{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between; padding:8px 4px 0;font-size:11.5px;color:var(--muted)}
+/* 操作反馈条：始终占位，避免出现/消失时画面跳动 */
+.status-line{margin:8px 4px 0;padding:8px 10px;border-radius:8px;font-size:12.5px;line-height:1.55;
+  background:var(--panel2);border:1px solid var(--border);color:var(--text);min-height:38px;
+  display:flex;align-items:center;gap:8px;transition:opacity .25s}
+.status-line:empty{visibility:hidden}
+.status-line[data-level="ok"]{border-color:#1f6f3a;background:#0f2417;color:#b7f0c6}
+.status-line[data-level="warn"]{border-color:#6b5320;background:#241d0f;color:#f0dfb7}
+.status-line[data-level="err"]{border-color:#7a2a26;background:#2a1413;color:#ffc9c4}
+.status-line.fading{opacity:.55}
+.stage-tools{display:flex;gap:8px;padding:6px 4px 0}
+.mini{font-size:11.5px;padding:5px 9px;border-radius:7px;border:1px solid var(--border);
+  background:var(--panel2);color:var(--muted);cursor:pointer}
+.mini:hover{color:var(--text);border-color:var(--accent-dim)}
+.mini[data-on="false"]{color:var(--warn);border-color:#6b5320;background:#241d0f}
+
+/* ===== 控制面板 ===== */
+.keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.keys button{padding:10px 4px;font-size:13px;text-align:center}
+.keys button:active:not(:disabled){background:#233046;border-color:var(--accent)}
+.field-tip{margin:8px 0 0;font-size:11.5px;color:#6b7480;line-height:1.6}
+details.adv{margin-top:10px;border-top:1px dashed var(--border);padding-top:8px}
+details.adv summary{cursor:pointer;font-size:12px;color:var(--muted);list-style:none}
+details.adv summary::-webkit-details-marker{display:none}
+details.adv summary::before{content:"▸ ";color:var(--accent)}
+details.adv[open] summary::before{content:"▾ "}
+details.adv .row{margin-top:8px}
+
+/* ===== 日志 ===== */
+.log-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.log-list{height:176px;overflow:auto;font-size:11.5px;line-height:1.6;white-space:pre-wrap; word-break:break-word;font-family:ui-monospace,SFMono-Regular,Consolas,"Courier New",monospace}
+.log-line{display:flex;gap:8px;padding:2px 0;border-bottom:1px dashed rgba(35,42,53,.65)}
+.log-line:last-child{border-bottom:none}
+.log-time{flex:none;color:#57606a}
+.log-info{color:var(--muted)}
+.log-ok{color:#5bd07a}
+.log-warn{color:var(--warn)}
+.log-err{color:var(--bad)}
+.log-empty{color:#57606a}
+
+/* ===== 应用抽屉 ===== */
+.backdrop{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55)}
+.drawer{position:fixed;top:0;right:0;bottom:0;z-index:50;width:min(430px,94vw); display:flex;flex-direction:column;gap:10px;padding:12px;background:var(--panel); border-left:1px solid var(--border);box-shadow:-14px 0 40px rgba(0,0,0,.4)}
+@media (max-width:560px){.drawer{width:100%;border-left:none}}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.drawer-head h2{margin:0;font-size:15px}
+.app-list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0}
+.app-row{display:flex;flex-direction:column;gap:2px;text-align:left;padding:9px 11px;background:var(--panel2)}
+.app-row:hover{background:#202836}
+.app-name{font-size:13.5px;font-weight:500}
+.app-pkg{font-size:11px;color:var(--muted);word-break:break-all}
+.list-empty{padding:14px 6px;color:var(--muted);font-size:12.5px;text-align:center}
+</style>
+</head>
+<body>
+
+<!-- ===================== 登录层 ===================== -->
+<div id="login" class="login-layer hidden">
+  <form id="loginForm" class="login-card" autocomplete="off">
+    <h1>手机投屏控制台</h1>
+    <p>请输入访问令牌。它就在 DSH 给出的控制台地址里，形如
+      <span class="mono">http://192.168.1.5:47800/?t=令牌</span>。</p>
+    <input id="loginToken" type="password" placeholder="访问令牌" spellcheck="false" autocomplete="off" />
+    <p id="loginErr" class="login-err"></p>
+    <button id="loginBtn" class="primary" type="submit">进入控制台</button>
+  </form>
+</div>
+
+<!-- ===================== 主界面 ===================== -->
+<div id="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#08111f" stroke-width="2" stroke-linecap="round">
+          <rect x="6" y="2" width="12" height="20" rx="3"></rect><line x1="10" y1="18.5" x2="14" y2="18.5"></line>
+        </svg>
+      </div>
+      <div>
+        <div class="brand-title">手机投屏控制台</div>
+        <div class="brand-sub" id="stServer">正在连接…</div>
+      </div>
+    </div>
+    <div class="chips">
+      <span class="chip"><i id="stDot" class="dot"></i><span id="stConn">正在连接…</span></span>
+      <span class="chip">机型 <b id="stModel">——</b></span>
+      <span class="chip">分辨率 <b id="stRes">——</b></span>
+      <span class="chip">电量 <b id="stBattery">——</b></span>
+      <span class="chip">FPS <b id="stFps">——</b></span>
+      <span class="chip"><i id="stSseDot" class="dot"></i><span id="stSseText">实时通道连接中…</span></span>
+    </div>
+    <div class="top-actions">
+      <button id="btnApps" type="button">应用</button>
+      <button id="btnShot" type="button" class="btn-dl">截图下载</button>
+      <button id="btnInfo" type="button" class="ghost">刷新状态</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <!-- 左栏：画面 -->
+    <section class="col">
+      <div class="card" style="padding:10px">
+        <div id="stageWrap" class="stage-wrap">
+          <div class="stage"><img id="screen" alt="手机画面" draggable="false" /></div>
+          <div id="loading" class="overlay">
+            <div class="spinner"></div>
+            <div class="title">正在连接…</div>
+            <div class="desc">正在读取设备信息并等待第一帧画面。</div>
+          </div>
+          <div id="paused" class="overlay hidden">
+            <div class="title">画面已暂停</div>
+            <div class="desc">已经 5 秒没有收到新画面。可能是手机锁屏、断连，或采集链路卡住了。</div>
+            <button id="btnReconnect" type="button" class="primary">重新连接画面</button>
+          </div>
+          <div id="empty" class="empty hidden">
+            <h2>未连接手机</h2>
+            <p>按下面三步打开 USB 调试，插上数据线后点「重新检测」。</p>
+            <ol>
+              <li>手机 <b>设置 → 关于手机</b>，连点「版本号」7 次，开启开发者选项。</li>
+              <li>进入 <b>开发者选项</b>，打开「<b>USB 调试</b>」。</li>
+              <li>用<b>能传数据</b>的数据线连接电脑，手机上弹出授权时点「<b>允许</b>」。</li>
+            </ol>
+            <div class="empty-actions">
+              <button id="btnEmptyRefresh" type="button" class="primary">重新检测</button>
+              <button id="btnEmptyWireless" type="button">无线连接</button>
+            </div>
+          </div>
+        </div>
+        <div class="stage-meta">
+          <span>轻点 = 点击 · 拖动 = 滑动 · 按住不动 = 长按</span>
+          <span id="stFrameInfo">尚未收到画面</span>
+        </div>
+        <div class="stage-tools">
+          <button id="btnLock" type="button" class="mini" title="锁定后画面上的手势不再发给手机，可以正常滚动页面">🔓 操控已开启</button>
+          <button id="btnFull" type="button" class="mini" title="全屏显示画面">全屏</button>
+        </div>
+        <!-- 常驻反馈条：手机上日志区在折叠线以下，操作结果必须在这里出现 -->
+        <div id="statusLine" class="status-line" role="status" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- 右栏：操作面板 -->
+    <section class="col">
+      <div class="card">
+        <div class="card-head"><span>控制</span><span class="hint">发送到手机</span></div>
+        <div class="keys">
+          <button type="button" data-key="back">返回</button>
+          <button type="button" data-key="home">桌面</button>
+          <button type="button" data-key="recents">多任务</button>
+          <button type="button" data-key="power">电源</button>
+          <button type="button" data-key="volume_up">音量 +</button>
+          <button type="button" data-key="volume_down">音量 −</button>
+          <button type="button" id="btnWake">唤醒</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>文本输入</span><span class="hint">回车即发送</span></div>
+        <div class="row">
+          <input id="txtInput" type="text" placeholder="要输入到手机的文字…" autocomplete="off" spellcheck="false" />
+          <button id="btnSend" type="button" class="primary">发送</button>
+        </div>
+        <p class="field-tip">中文需要手机装 ADBKeyboard 并设为默认输入法；英文、数字、符号可直接输入。</p>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><span>无线连接</span><span class="hint">同一 Wi-Fi / 网络共享</span></div>
+        <div class="row">
+          <input id="wirelessHost" type="text" placeholder="192.168.1.20:5555" autocomplete="off" spellcheck="false" />
+          <button id="btnWireless" type="button" class="primary">无线连接</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnUsb" type="button" style="flex:1">USB 重连</button>
+        </div>
+        <p class="field-tip">
+          <b>方式①（端口 5555）</b>：先用数据线连上，在电脑执行
+          <span class="mono">adb tcpip 5555</span>，拔线后填手机的 IP 即可（只填 IP 自动补 <span class="mono">:5555</span>）。
+          IP 在手机「设置 → 关于手机 → 状态」里看。<br />
+          <b>方式②（Android 11+ 无线调试）</b>：手机「开发者选项 → 无线调试」里点「使用配对码配对」，把屏幕上的
+          <b>IP:配对端口</b> 和 <b>6 位配对码</b>填到下面先配对，再用它的连接端口连。
+        </p>
+        <div class="row" style="margin-top:8px">
+          <input id="pairHost" type="text" placeholder="配对 IP:端口（如 192.168.1.20:37123）" autocomplete="off" spellcheck="false" />
+          <input id="pairCode" type="text" inputmode="numeric" maxlength="6" placeholder="6 位码" style="flex:0 0 90px" autocomplete="off" />
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button id="btnPair" type="button" style="flex:1">先配对</button>
+        </div>
+        <details class="adv">
+          <summary>高级：执行 adb shell 命令</summary>
+          <div class="row">
+            <input id="shellCmd" type="text" placeholder="getprop ro.product.model" autocomplete="off" spellcheck="false" />
+            <button id="btnShell" type="button">执行</button>
+          </div>
+          <p class="field-tip">输出写入下方日志区。</p>
+        </details>
+      </div>
+
+      <div class="card">
+        <div class="log-head">
+          <div class="card-head" style="margin:0"><span>日志</span></div>
+          <button id="btnLogToggle" type="button" class="ghost">折叠</button>
+        </div>
+        <div id="logList" class="log-list"><div class="log-empty">等待事件…</div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ===================== 应用抽屉 ===================== -->
+<div id="backdrop" class="backdrop hidden"></div>
+<aside id="drawer" class="drawer hidden">
+  <div class="drawer-head">
+    <h2>应用</h2>
+    <button id="btnDrawerClose" type="button" class="ghost">关闭</button>
+  </div>
+  <input id="appSearch" type="text" placeholder="搜索应用名或包名…" autocomplete="off" spellcheck="false" />
+  <div class="row"><button id="btnDrawerRefresh" type="button" style="flex:1">刷新应用列表</button></div>
+  <div id="appList" class="app-list"><div class="list-empty">正在读取应用列表…</div></div>
+</aside>
+
+<script>
+/* 手机投屏控制台 · 单文件前端（无框架 / 无外部依赖）
+   0 元素与常量 · 1 日志 · 2 请求 · 3 登录 · 4 状态渲染
+   5 SSE · 6 画面与手势 · 7 操作面板 · 8 启动 */
+(function () {
+  'use strict';
+
+  // ===== 0. 元素与常量 =====
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    login: $('login'), loginForm: $('loginForm'), loginToken: $('loginToken'),
+    loginBtn: $('loginBtn'), loginErr: $('loginErr'), app: $('app'),
+    stServer: $('stServer'), stDot: $('stDot'), stConn: $('stConn'), stModel: $('stModel'),
+    stRes: $('stRes'), stBattery: $('stBattery'), stFps: $('stFps'),
+    stSseDot: $('stSseDot'), stSseText: $('stSseText'), stFrameInfo: $('stFrameInfo'),
+    statusLine: $('statusLine'), btnLock: $('btnLock'), btnFull: $('btnFull'), stageWrap: $('stageWrap'),
+    btnInfo: $('btnInfo'), btnApps: $('btnApps'), btnShot: $('btnShot'), screen: $('screen'),
+    loading: $('loading'), paused: $('paused'), btnReconnect: $('btnReconnect'),
+    empty: $('empty'), btnEmptyRefresh: $('btnEmptyRefresh'), btnEmptyWireless: $('btnEmptyWireless'),
+    btnWake: $('btnWake'), txtInput: $('txtInput'), btnSend: $('btnSend'),
+    wirelessHost: $('wirelessHost'), btnWireless: $('btnWireless'), btnUsb: $('btnUsb'),
+    pairHost: $('pairHost'), pairCode: $('pairCode'), btnPair: $('btnPair'),
+    shellCmd: $('shellCmd'), btnShell: $('btnShell'), drawer: $('drawer'), backdrop: $('backdrop'),
+    appSearch: $('appSearch'), appList: $('appList'), btnDrawerRefresh: $('btnDrawerRefresh'),
+    btnDrawerClose: $('btnDrawerClose'), logList: $('logList'), btnLogToggle: $('btnLogToggle'),
+  };
+
+  const MOVE_PX = 12;      // 位移阈值：小于它算「点」
+  const TAP_MS = 400;      // 时长阈值：小于它算「点」
+  const THROTTLE_MS = 50;  // 同类输入节流窗口
+  const STALE_MS = 5000;   // 超过这么久没收到帧 → 画面已暂停
+  const MAX_LOGS = 200;
+  const KEY_LABELS = {
+    back: '返回', home: '桌面', recents: '多任务', power: '电源', volume_up: '音量+',
+    volume_down: '音量-', enter: '回车', delete: '删除', wakeup: '唤醒', notification: '通知栏',
+  };
+
+  const state = {
+    info: null, device: null, connected: false, frame: null, cfgFps: 0,
+    stamps: [], lastFrameAt: 0, enterAt: Date.now(), sse: 'closed', es: null,
+    apps: [], appsAt: 0, paused: false, lastSent: Object.create(null),
+    timers: false, gesture: null, locked: false, wakeLock: null, serial: undefined, reason: undefined,
+  };
+
+  // ===== 1. 日志 =====
+  let logCount = 0;
+
+  function stamp() {
+    const d = new Date(), p = (n) => String(n).padStart(2, '0');
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+  }
+
+  function log(level, text) {
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    const time = document.createElement('span');
+    time.className = 'log-time'; time.textContent = stamp();
+    const body = document.createElement('span');
+    body.className = 'log-' + (level === 'error' ? 'err' : level || 'info');
+    body.textContent = String(text == null ? '' : text);
+    line.append(time, body);
+    if (logCount === 0) el.logList.replaceChildren();
+    el.logList.append(line);
+    logCount += 1;
+    while (el.logList.childElementCount > MAX_LOGS) {
+      el.logList.firstElementChild.remove(); logCount -= 1;
+    }
+    el.logList.scrollTop = el.logList.scrollHeight;
+    // 手机上日志区在折叠线以下，看不见；所以把结果同时推到画面下方的常驻反馈条。
+    if (level !== 'info') showStatus(level, text);
+  }
+
+  // ===== 1b. 常驻反馈条 =====
+  let statusTimer = 0;
+  /** level: ok / warn / err。成功提示 4 秒后淡出，警告和错误留在屏幕上。 */
+  function showStatus(level, text) {
+    const node = el.statusLine;
+    if (!node) return;
+    clearTimeout(statusTimer);
+    node.dataset.level = level === 'err' || level === 'error' ? 'err' : level === 'ok' ? 'ok' : 'warn';
+    node.classList.remove('fading');
+    node.textContent = String(text == null ? '' : text);
+    if (level === 'ok') {
+      statusTimer = setTimeout(() => {
+        node.classList.add('fading');
+        statusTimer = setTimeout(() => { node.textContent = ''; node.removeAttribute('data-level'); }, 600);
+      }, 4000);
+    }
+  }
+
+  // ===== 2. 请求封装（统一错误处理 / 401 回登录） =====
+  async function request(path, opts) {
+    const o = opts || {};
+    const init = { method: o.method || 'GET', credentials: 'same-origin', cache: 'no-store' };
+    if (o.body !== undefined) {
+      init.headers = { 'content-type': 'application/json' }; init.body = JSON.stringify(o.body);
+    }
+    let res;
+    try {
+      res = await fetch(path, init);
+    } catch (err) {
+      log('err', '请求失败 ' + path + '：' + (err && err.message ? err.message : err));
+      throw Object.assign(new Error('网络错误'), { status: 0 });
+    }
+    const ctype = res.headers.get('content-type') || '';
+    const data = ctype.indexOf('application/json') >= 0 ? await res.json().catch(() => null) : null;
+    if (res.status === 401) {
+      showLogin('登录已失效，请重新输入访问令牌');
+      throw Object.assign(new Error('未登录'), { status: 401 });
+    }
+    if (!res.ok || (data && data.ok === false)) {
+      throw Object.assign(new Error((data && data.error) || ('HTTP ' + res.status)), {
+        status: res.status, data: data,
+      });
+    }
+    return data;
+  }
+
+  /** 带标签调用：失败写日志并返回 null（401 由 request 统一处理）。 */
+  async function call(label, path, opts) {
+    try {
+      return await request(path, opts);
+    } catch (err) {
+      if (err.status !== 401) log('err', label + '：' + err.message);
+      return null;
+    }
+  }
+
+  /** 按住按钮期间禁用并显示「…」：手机上没有别的反馈渠道，这本身就是反馈。 */
+  function busy(button, promise) {
+    if (!button) return promise;
+    const original = button.textContent;
+    button.disabled = true;
+    return Promise.resolve(promise).finally(() => {
+      button.disabled = false;
+      if (button.textContent === original + '…') button.textContent = original;
+    }).then(() => undefined, () => undefined);
+  }
+
+  // ===== 3. 登录 =====
+  function showLogin(message) {
+    closeStream();
+    el.app.classList.add('hidden'); el.login.classList.remove('hidden');
+    el.loginErr.textContent = message || '';
+    el.loginBtn.disabled = false; el.loginBtn.textContent = '进入控制台';
+    setTimeout(() => { try { el.loginToken.focus(); } catch (e) { /* ignore */ } }, 30);
+  }
+
+  function hideLogin() {
+    el.login.classList.add('hidden'); el.app.classList.remove('hidden');
+  }
+
+  async function login(token, quiet) {
+    let res;
+    try {
+      res = await fetch('/api/login', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: token }),
+      });
+    } catch (err) {
+      if (!quiet) el.loginErr.textContent = '登录请求失败：' + (err && err.message ? err.message : err);
+      return false;
+    }
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data || data.ok !== true) {
+      if (!quiet) el.loginErr.textContent = (data && data.error) || ('登录失败（HTTP ' + res.status + '）');
+      return false;
+    }
+    return true;
+  }
+
+  // ===== 4. 状态渲染 =====
+  function renderInfo(info) {
+    state.info = info || null;
+    const cfg = (info && info.config) || {};
+    if (cfg.fps) state.cfgFps = Number(cfg.fps) || 0;
+
+    const d = info && info.device;
+    const connected = Boolean(d && d.connected);
+    state.device = connected ? d : null; state.connected = connected;
+
+    const srv = info && info.server;
+    if (srv) {
+      const n = Array.isArray(srv.urls) ? srv.urls.length : 0;
+      el.stServer.textContent = '端口 ' + srv.port + (n ? ' · ' + n + ' 个访问地址' : '');
+    }
+
+    if (connected) {
+      const b = d.battery || {};
+      paintConn(true, d.serial);
+      el.stModel.textContent = d.model || '未知机型';
+      el.stRes.textContent = d.width && d.height ? d.width + '×' + d.height : '——';
+      el.stBattery.textContent = typeof b.level === 'number'
+        ? b.level + '%' + (b.charging ? ' ⚡' : '') : '——';
+    } else {
+      paintConn(false, '', (d && d.reason) || '未检测到设备');
+      el.stModel.textContent = '——'; el.stRes.textContent = '——'; el.stBattery.textContent = '——';
+      el.stFrameInfo.textContent = '尚未收到画面';
+    }
+    renderFps();
+  }
+
+  /** 只负责连接状态相关的顶栏与遮罩（renderInfo 与 SSE state 事件共用）。 */
+  function paintConn(ok, serial, reason) {
+    state.serial = serial;
+    state.reason = reason;
+    el.stDot.className = 'dot ' + (ok ? 'ok' : 'bad'); el.stConn.textContent = ok ? '已连接' : '未连接';
+    el.stConn.title = ok ? (serial ? '序列号 ' + serial : '') : (reason || '');
+    el.empty.classList.toggle('hidden', ok);
+    // #paused 只由 setPaused 管：这里无条件把它隐藏，会让「画面已暂停」每 15 秒闪一下。
+    // 画面已经在动但还没拿到机型时，别同时说「未连接」。
+    if (ok && !state.device) el.stConn.textContent = '已连接 · 读取机型';
+    if (ok) requestWakeLock(); else releaseWakeLock();
+  }
+
+  function renderFps() {
+    const now = Date.now();
+    state.stamps = state.stamps.filter((t) => now - t <= 3000);
+    const measured = state.stamps.length / 3;
+    if (measured > 0) {
+      el.stFps.textContent = measured.toFixed(1) + ' 帧/秒';
+      el.stFps.title = state.cfgFps ? '配置上限 ' + state.cfgFps + ' 帧/秒' : '';
+    } else {
+      el.stFps.textContent = state.cfgFps ? state.cfgFps + '（配置）' : '0.0 帧/秒';
+    }
+  }
+
+  const SSE_LABELS = {
+    open: ['ok', '实时通道正常'], connecting: ['warn', '实时通道连接中…'],
+    error: ['bad', '实时通道已断开'], closed: ['bad', '实时通道已关闭'],
+  };
+
+  function setSse(mode) {
+    state.sse = mode;
+    const hit = SSE_LABELS[mode] || SSE_LABELS.closed;
+    el.stSseDot.className = 'dot ' + hit[0]; el.stSseText.textContent = hit[1];
+  }
+
+  /** SSE 推来的 state 事件：只改连接标志与空状态，不覆盖机型等静态信息。 */
+  let lastDeviceReason = null;
+  function applyDeviceState(d) {
+    if (!d) return;
+    state.connected = Boolean(d.connected);
+    if (!d.connected) {
+      state.device = null; state.frame = null;
+      // 断线后立刻收起冻结帧：否则用户会对着一张几分钟前的截图继续点。
+      el.screen.removeAttribute('src');
+      el.paused.classList.add('hidden');
+      el.empty.classList.remove('hidden');
+      el.stFrameInfo.textContent = '尚未收到画面';
+      // 服务端每个采样周期都会重发同一条状态；同样的原因只记一次，否则日志会被刷屏。
+      const reason = d.reason || '未检测到设备';
+      if (reason !== lastDeviceReason) {
+        lastDeviceReason = reason;
+        log('warn', '设备状态：' + reason);
+      }
+    } else {
+      lastDeviceReason = null;
+    }
+    paintConn(state.connected, d.serial, d.reason);
+  }
+
+  async function loadInfo() {
+    const info = await call('刷新状态', '/api/info');
+    if (!info) return false;
+    renderInfo(info); el.loading.classList.add('hidden');
+    return true;
+  }
+
+  // ===== 5. SSE 实时通道 =====
+  function closeStream() {
+    if (state.es) {
+      try { state.es.close(); } catch (e) { /* ignore */ }
+      state.es = null;
+    }
+    setSse('closed');
+  }
+
+  function safeJson(text) {
+    try { return JSON.parse(text); } catch (e) { return null; }
+  }
+
+  function connectStream() {
+    closeStream();
+    setSse('connecting');
+    state.enterAt = Date.now();
+    let es;
+    try {
+      es = new EventSource('/api/stream');
+    } catch (err) {
+      setSse('error');
+      log('err', '无法建立实时通道：' + (err && err.message ? err.message : err));
+      return;
+    }
+    state.es = es;
+
+    es.onopen = () => { setSse('open'); log('ok', '实时通道已连接'); };
+    es.onerror = () => {
+      // EventSource 会自动重连；CLOSED 表示连重连也放弃了。
+      setSse(es.readyState === EventSource.CLOSED ? 'closed' : 'error');
+      if (es.readyState === EventSource.CLOSED) log('err', '实时通道已关闭，可点「重新连接画面」');
+    };
+    es.addEventListener('hello', (ev) => {
+      const d = safeJson(ev.data);
+      if (d && d.fps) state.cfgFps = Number(d.fps) || state.cfgFps;
+      renderFps();
+      log('info', '通道配置：' + (d && d.fps ? d.fps : '?') + ' 帧/秒，最大宽度 '
+        + (d && d.maxWidth ? d.maxWidth : '?') + 'px');
+    });
+    es.addEventListener('frame', (ev) => {
+      const d = safeJson(ev.data);
+      if (d && d.png) applyFrame(d);
+    });
+    es.addEventListener('state', (ev) => applyDeviceState(safeJson(ev.data)));
+    es.addEventListener('log', (ev) => {
+      const d = safeJson(ev.data);
+      const level = d && d.level === 'error' ? 'err' : d && d.level === 'warn' ? 'warn' : 'info';
+      log(level, (d && d.text) || '(空日志)');
+    });
+  }
+
+  function applyFrame(d) {
+    const w = Number(d.w) || 0, h = Number(d.h) || 0;
+    state.frame = { w: w, h: h, seq: Number(d.seq) || 0 }; state.lastFrameAt = Date.now();
+    state.stamps.push(state.lastFrameAt); el.screen.src = 'data:image/png;base64,' + d.png;
+    el.loading.classList.add('hidden'); el.empty.classList.add('hidden');
+    setPaused(false);
+    el.stFrameInfo.textContent = '第 ' + state.frame.seq + ' 帧 · ' + w + '×' + h + ' · ' + stamp();
+    renderFps();
+    // 画面已经动了但还没有设备尺寸，说明赶上了热插拔窗口：立刻拉 info，
+    // 否则这一刻的点击会按帧尺寸换算（半尺寸），静默点歪。
+    if (!state.device || !state.device.width) loadInfo().catch(() => {});
+    paintConn(state.connected, state.serial, state.reason);
+  }
+
+  function setPaused(on) {
+    state.paused = Boolean(on) && state.connected; el.paused.classList.toggle('hidden', !state.paused);
+  }
+
+  // ===== 6. 画面与手势 =====
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  /** 设备真实像素尺寸。SSE 的 frame 是服务端下采样后的（如 540×1200），
+   *  /api/input 要的是设备原始像素（如 1080×2400）且只拒绝越界坐标——
+   *  半尺寸的坐标是「合法但错」的，会静默点歪，所以宁可等 info 也不要瞎猜。
+   *  帧尺寸只用来判断朝向：手机旋转后帧的宽高和 info 的宽高是转置关系。 */
+  function deviceSize() {
+    const d = state.device, f = state.frame;
+    if (d && d.width && d.height) {
+      if (f && f.w && f.h && ((f.w > f.h) !== (d.width > d.height))) {
+        // 帧已旋转、info 还没跟上：交换宽高，别让 x/y 互换。
+        return { w: d.height, h: d.width, rotated: true };
+      }
+      return { w: d.width, h: d.height };
+    }
+    return null;
+  }
+
+  /** 还没有设备尺寸时，把画面按「等比例、不可点」处理：返回 null 让调用方提示。 */
+  function mapPoint(clientX, clientY) {
+    const size = deviceSize();
+    if (!size) return null;
+    const rect = el.screen.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return {
+      x: clamp(Math.round((clientX - rect.left) * (size.w / rect.width)), 0, size.w - 1),
+      y: clamp(Math.round((clientY - rect.top) * (size.h / rect.height)), 0, size.h - 1),
+    };
+  }
+
+  function describeInput(p) {
+    switch (p.action) {
+      case 'tap': return '点击 (' + p.x + ', ' + p.y + ')';
+      case 'swipe': return '滑动 (' + p.x + ', ' + p.y + ') → (' + p.x2 + ', ' + p.y2 + ') ' + p.duration + 'ms';
+      case 'long_press': return '长按 (' + p.x + ', ' + p.y + ') ' + p.duration + 'ms';
+      case 'key': return '按键「' + (KEY_LABELS[p.key] || p.key) + '」';
+      case 'text': return '输入文本 ' + String(p.text || '').length + ' 字';
+      default: return String(p.action || '未知操作');
+    }
+  }
+
+  async function sendInput(payload) {
+    const kind = String(payload.action || '');
+    const now = performance.now();
+    if (now - (state.lastSent[kind] || 0) < THROTTLE_MS) return null; // 同类 50ms 内忽略
+    state.lastSent[kind] = now;
+    const label = describeInput(payload);
+    const data = await call(label, '/api/input', { method: 'POST', body: payload });
+    if (data) log('ok', '已发送：' + label);
+    return data;
+  }
+
+  function finishGesture(g, up) {
+    const end = mapPoint(up.clientX, up.clientY) || g.start;
+    const dx = up.clientX - g.sx, dy = up.clientY - g.sy;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+    const held = performance.now() - g.t0;
+    if (dist < MOVE_PX && !g.moved) {
+      if (held < TAP_MS) return sendInput({ action: 'tap', x: g.start.x, y: g.start.y });
+      return sendInput({
+        action: 'long_press', x: g.start.x, y: g.start.y,
+        duration: clamp(Math.round(held), 600, 3000),
+      });
+    }
+    return sendInput({
+      action: 'swipe', x: g.start.x, y: g.start.y, x2: end.x, y2: end.y,
+      duration: clamp(Math.round(held), 80, 1500),
+    });
+  }
+
+  el.screen.addEventListener('pointerdown', (ev) => {
+    if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+    // 锁定操控时让手势穿透给页面：手机上想滚动看日志，手指多半落在画面上。
+    if (state.locked) return;
+    if (!state.connected && !state.frame) {
+      showStatus('warn', '还没有画面，先连接手机再操作');
+      return;
+    }
+    const start = mapPoint(ev.clientX, ev.clientY);
+    if (!start) {
+      showStatus('warn', '正在读取手机分辨率，稍等一下再点');
+      return;
+    }
+    state.gesture = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, start: start,
+      t0: performance.now(), moved: false };
+    try { el.screen.setPointerCapture(ev.pointerId); } catch (e) { /* ignore */ }
+    ev.preventDefault();
+  });
+
+  el.screen.addEventListener('pointermove', (ev) => {
+    const g = state.gesture;
+    if (!g || ev.pointerId !== g.id) return;
+    if (!g.moved) {
+      const dx = ev.clientX - g.sx, dy = ev.clientY - g.sy;
+      if (Math.sqrt(dx * dx + dy * dy) >= MOVE_PX) g.moved = true;
+    }
+    if (g.moved) ev.preventDefault();
+  });
+
+  el.screen.addEventListener('pointerup', (ev) => {
+    const g = state.gesture;
+    if (!g || ev.pointerId !== g.id) return;
+    state.gesture = null;
+    finishGesture(g, ev);
+  });
+
+  el.screen.addEventListener('pointercancel', () => { state.gesture = null; });
+  el.screen.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  el.screen.addEventListener('dragstart', (ev) => ev.preventDefault());
+
+  // ===== 7. 操作面板 =====
+  document.querySelectorAll('.keys [data-key]').forEach((btn) => {
+    btn.addEventListener('click', () => sendInput({ action: 'key', key: btn.getAttribute('data-key') }));
+  });
+
+  el.btnWake.addEventListener('click', async () => {
+    if (await call('唤醒手机', '/api/power', { method: 'POST', body: { action: 'wake' } })) {
+      log('ok', '已发送：唤醒手机');
+    }
+  });
+
+  async function sendText() {
+    const text = el.txtInput.value;
+    if (!text) { log('warn', '请先输入要发送的文字'); el.txtInput.focus(); return; }
+    const data = await call('发送文本', '/api/input', {
+      method: 'POST', body: { action: 'text', text: text },
+    });
+    if (data) { el.txtInput.value = ''; log('ok', '已发送文本：' + text.length + ' 字'); }
+  }
+
+  el.btnSend.addEventListener('click', sendText);
+  el.txtInput.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); sendText(); }
+  });
+
+  // ---- 无线连接 / USB 重连 ----
+  function normalizeHost(raw) {
+    let v = String(raw || '').trim();
+    if (!v) return '';
+    v = v.replace(/^adb\s+connect\s+/i, '');
+    return v.indexOf(':') < 0 ? v + ':5555' : v;
+  }
+
+  el.btnWireless.addEventListener('click', async () => {
+    const host = normalizeHost(el.wirelessHost.value);
+    if (!host) {
+      showStatus('warn', '请先填写手机的 IP:端口，例如 192.168.1.20:5555');
+      el.wirelessHost.focus(); return;
+    }
+    el.wirelessHost.value = host;
+    el.btnWireless.disabled = true;
+    try {
+      const data = await call('无线连接 ' + host, '/api/connect', {
+        method: 'POST', body: { mode: 'wireless', host: host },
+      });
+      if (!data) return;
+      showStatus('ok', '无线连接成功：' + host);
+      if (data.device) applyDeviceState(data.device);
+      await loadInfo();
+      connectStream();
+    } finally {
+      el.btnWireless.disabled = false;
+    }
+  });
+
+  // Android 11+ 无线调试必须先配对（端口随机，不是 5555）。
+  el.btnPair.addEventListener('click', async () => {
+    const host = (el.pairHost.value || '').trim();
+    const code = (el.pairCode.value || '').trim();
+    if (!host || !code) {
+      showStatus('warn', '配对需要手机上的「IP:配对端口」和 6 位配对码');
+      (!host ? el.pairHost : el.pairCode).focus(); return;
+    }
+    el.btnPair.disabled = true;
+    try {
+      const data = await call('配对 ' + host, '/api/connect', { method: 'POST', body: { mode: 'pair', host: host, code: code } });
+      if (!data) return;
+      el.pairCode.value = '';
+      showStatus('ok', '配对成功，现在把连接端口填到上面的输入框再点「无线连接」');
+    } finally {
+      el.btnPair.disabled = false;
+    }
+  });
+
+  el.btnUsb.addEventListener('click', async () => {
+    const data = await call('USB 重连', '/api/connect', { method: 'POST', body: { mode: 'usb' } });
+    if (!data) return;
+    log('ok', 'USB 重连完成');
+    if (data.device) applyDeviceState(data.device);
+    await loadInfo();
+    connectStream();
+  });
+
+  // ---- adb shell ----
+  el.btnShell.addEventListener('click', async () => {
+    const cmd = el.shellCmd.value.trim();
+    if (!cmd) { log('warn', '请先输入要执行的命令'); return; }
+    const data = await call('执行命令', '/api/shell', { method: 'POST', body: { cmd: cmd } });
+    if (!data) return;
+    const out = String(data.stdout || '').trim();
+    log(data.code === 0 ? 'ok' : 'warn',
+      '$ ' + cmd + ' (code ' + data.code + ')' + (out ? '\n' + out : '\n（无输出）'));
+  });
+
+  el.shellCmd.addEventListener('keydown', (ev) => {
+    if (ev.key === 'Enter') { ev.preventDefault(); el.btnShell.click(); }
+  });
+
+  // ---- 应用抽屉 ----
+  function openDrawer() {
+    el.drawer.classList.remove('hidden'); el.backdrop.classList.remove('hidden');
+    loadApps(false);
+    setTimeout(() => { try { el.appSearch.focus(); } catch (e) { /* ignore */ } }, 30);
+  }
+
+  function closeDrawer() {
+    el.drawer.classList.add('hidden'); el.backdrop.classList.add('hidden');
+  }
+
+  function makeEl(tag, cls, text) {
+    const node = document.createElement(tag);
+    node.className = cls; if (text != null) node.textContent = text;
+    return node;
+  }
+
+  async function loadApps(force) {
+    if (!force && state.apps.length && Date.now() - state.appsAt < 60000) {
+      renderApps();
+      return;
+    }
+    const data = await call('读取应用列表', '/api/apps?kind=third_party');
+    if (!data) {
+      if (!state.apps.length) el.appList.replaceChildren(makeEl('div', 'list-empty', '读取应用列表失败，看日志区的错误信息'));
+      return;
+    }
+    state.apps = (Array.isArray(data.apps) ? data.apps : []).filter((a) => a && a.package);
+    state.appsAt = Date.now();
+    state.apps.sort((a, b) => String(a.label || a.package)
+      .localeCompare(String(b.label || b.package), 'zh-Hans-CN'));
+    log('info', '应用列表：' + state.apps.length + ' 个');
+    renderApps();
+  }
+
+  function renderApps() {
+    const q = el.appSearch.value.trim().toLowerCase();
+    const list = state.apps.filter((a) => !q
+      || String(a.label || '').toLowerCase().indexOf(q) >= 0
+      || a.package.toLowerCase().indexOf(q) >= 0);
+    el.appList.replaceChildren();
+    if (!list.length) {
+      el.appList.append(makeEl('div', 'list-empty', q ? '没有匹配「' + q + '」的应用' : '没有取到第三方应用'));
+      return;
+    }
+    const slice = list.slice(0, 400);
+    for (const app of slice) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'app-row';
+      btn.append(
+        makeEl('span', 'app-name', app.label || app.package),
+        makeEl('span', 'app-pkg', app.package),
+      );
+      btn.addEventListener('click', () => openApp(app.package, app.label)); el.appList.append(btn);
+    }
+    if (list.length > slice.length) {
+      el.appList.append(makeEl('div', 'list-empty', '还有 ' + (list.length - slice.length) + ' 个结果，请用搜索缩小范围'));
+    }
+  }
+
+  async function openApp(pkg, label) {
+    const title = label || pkg;
+    const data = await call('打开 ' + title, '/api/app', {
+      method: 'POST', body: { action: 'open', package: pkg },
+    });
+    if (!data) return;
+    log('ok', '已打开：' + title);
+    closeDrawer();
+  }
+
+  el.btnApps.addEventListener('click', openDrawer); el.btnDrawerClose.addEventListener('click', closeDrawer);
+  el.backdrop.addEventListener('click', closeDrawer);
+  el.btnDrawerRefresh.addEventListener('click', () => loadApps(true));
+  el.appSearch.addEventListener('input', renderApps);
+  document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeDrawer(); });
+
+  // ---- 锁定操控 / 全屏 ----
+  el.btnLock.addEventListener('click', () => {
+    state.locked = !state.locked;
+    el.btnLock.textContent = state.locked ? '🔒 操控已锁定' : '🔓 操控已开启';
+    el.btnLock.dataset.on = state.locked ? 'false' : 'true';
+    el.screen.style.pointerEvents = state.locked ? 'none' : 'auto';
+    showStatus(state.locked ? 'warn' : 'ok', state.locked
+      ? '已锁定：画面上的手势不会再发给手机，可以正常滚动页面'
+      : '已解锁：可以继续操控手机');
+  });
+
+  el.btnFull.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await (el.stageWrap.requestFullscreen ? el.stageWrap.requestFullscreen() : Promise.reject(new Error('浏览器不支持全屏')));
+    } catch (err) {
+      showStatus('warn', '这个浏览器不让全屏：' + (err && err.message ? err.message : err));
+    }
+  });
+  el.btnInfo.addEventListener('click', async () => {
+    if (await loadInfo()) log('ok', '状态已刷新');
+    if (state.sse !== 'open') connectStream();
+  });
+
+  el.btnReconnect.addEventListener('click', () => {
+    log('info', '重新连接画面…'); setPaused(false); connectStream();
+  });
+
+  // 截图下载：走 fetch 而不是 <a download>，否则没手机时浏览器只是静默 cancel 一个 0 字节下载。
+  el.btnShot.addEventListener('click', async () => {
+    el.btnShot.disabled = true;
+    try {
+      const res = await fetch('/api/frame?download=1', { credentials: 'same-origin', cache: 'no-store' });
+      if (!res.ok) {
+        let reason = 'HTTP ' + res.status;
+        try { const body = await res.json(); if (body && body.error) reason = body.error; } catch (e) { /* 非 JSON */ }
+        throw new Error(reason);
+      }
+      const blob = await res.blob();
+      const name = 'phone-' + Date.now() + '.png';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = name;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+      showStatus('ok', '已下载截图 ' + name);
+    } catch (err) {
+      log('err', '截图下载：' + (err && err.message ? err.message : err));
+    } finally {
+      el.btnShot.disabled = false;
+    }
+  });
+
+  el.btnEmptyRefresh.addEventListener('click', async () => {
+    log('info', '重新检测设备…');
+    if (!await loadInfo()) return;
+    if (state.connected) connectStream();
+    else log('warn', '仍未检测到设备，请检查数据线与 USB 调试授权');
+  });
+
+  el.btnEmptyWireless.addEventListener('click', () => {
+    el.wirelessHost.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.wirelessHost.focus();
+    log('info', '在「无线连接」里填 IP:端口（默认 5555）');
+  });
+
+  // ---- 日志折叠 ----
+  let logCollapsed = false;
+  el.btnLogToggle.addEventListener('click', () => {
+    logCollapsed = !logCollapsed;
+    el.logList.classList.toggle('hidden', logCollapsed);
+    el.btnLogToggle.textContent = logCollapsed ? '展开' : '折叠';
+  });
+
+  // ===== 8. 启动 =====
+  // ===== 屏幕常亮 =====
+  // 这个页面开着就是在操作手机，屏幕自己熄灭等于中断操作。
+  async function requestWakeLock() {
+    if (state.wakeLock || document.hidden) return;
+    if (typeof navigator === 'undefined' || !navigator.wakeLock || !navigator.wakeLock.request) return;
+    try {
+      state.wakeLock = await navigator.wakeLock.request('screen');
+      state.wakeLock.addEventListener?.('release', () => { state.wakeLock = null; });
+    } catch (e) { /* 用户没授权或不支持，静默跳过 */ }
+  }
+
+  function releaseWakeLock() {
+    try { state.wakeLock?.release?.(); } catch (e) { /* ignore */ }
+    state.wakeLock = null;
+  }
+
+  function startTimers() {
+    if (state.timers) return;
+    state.timers = true;
+    // 画面看门狗：超过 STALE_MS 没收到帧 → 标记「画面已暂停」
+    setInterval(() => {
+      if (state.connected) setPaused(Date.now() - (state.lastFrameAt || state.enterAt) > STALE_MS);
+    }, 1000);
+    setInterval(renderFps, 3000);
+    // 每 15 秒刷新设备信息（电量 / 分辨率 / 连接状态）；通道断了顺带重连
+    setInterval(async () => {
+      if (document.hidden) return;
+      if (await loadInfo() && state.sse !== 'open') connectStream();
+    }, 15000);
+    // 回到前台立刻恢复：别让用户等下一次 15 秒轮询，也别让唤醒锁失效后黑屏。
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) { releaseWakeLock(); return; }
+      loadInfo().catch(() => {});
+      if (state.sse !== 'open') connectStream();
+      if (state.connected) requestWakeLock();
+    });
+  }
+
+  async function enterApp() {
+    hideLogin();
+    el.loginErr.textContent = '';
+    await loadInfo();
+    connectStream();
+    startTimers();
+    log('info', '控制台已就绪');
+  }
+
+  el.loginForm.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const token = el.loginToken.value.trim();
+    if (!token) { el.loginErr.textContent = '请输入访问令牌'; return; }
+    el.loginBtn.disabled = true; el.loginBtn.textContent = '校验中…';
+    if (!await login(token, false)) {
+      el.loginBtn.disabled = false; el.loginBtn.textContent = '进入控制台';
+      return;
+    }
+    el.loginToken.value = ''; log('ok', '登录成功');
+    await enterApp();
+  });
+
+  (async function boot() {
+    // URL 带 ?t= 时自动登录，成功后把令牌从地址栏抹掉。
+    // 只有登录成功才抹：失败就抹等于把用户手里唯一的凭据销毁了。
+    const urlToken = new URLSearchParams(location.search).get('t');
+    if (urlToken) {
+      const ok = await login(urlToken, true);
+      if (ok) {
+        try { history.replaceState(null, '', location.pathname); } catch (e) { /* ignore */ }
+        log('ok', '已用地址栏令牌登录'); await enterApp(); return;
+      }
+      // 保留 ?t=，给一个「再试一次」的入口：服务端可能只是还没起来。
+      showLogin('地址栏里的令牌暂时没能验证（服务端可能刚启动或网络抖动），点「进入控制台」重试即可。');
+      el.loginToken.value = urlToken;
+      log('warn', '地址栏令牌验证失败，已保留链接');
+      return;
+    }
+    try {
+      renderInfo(await request('/api/info'));
+      el.loading.classList.add('hidden');
+      await enterApp();
+    } catch (err) {
+      el.loading.classList.add('hidden');
+      if (err && err.status === 401) { showLogin('需要访问令牌才能使用控制台'); return; }
+      // 服务端暂时不可达：仍展示界面，让用户看日志并提供重试入口
+      hideLogin(); el.empty.classList.remove('hidden'); renderInfo(null);
+      log('err', '无法连接控制台服务端：' + (err && err.message ? err.message : err));
+      startTimers();
+    }
+  })();
+})();
+</script>
+</body>
+</html>
