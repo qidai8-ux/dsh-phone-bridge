@@ -1,6 +1,6 @@
 {
   "name": "dsh-phone-bridge",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "license": "MIT",
@@ -29,6 +29,9 @@
     "README.md"
   ],
   "icon": "./icon.svg",
+  "scripts": {
+    "test": "node test/all.mjs"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -43,7 +46,7 @@
       ]
     },
     "engines": {
-      "dsh": ">=0.2.0-rc.2"
+      "dsh": ">=0.4.0-rc.2 <0.5.0"
     }
   },
   "engines": {

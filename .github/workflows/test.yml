@@ -1,0 +1,23 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install browser driver for e2e
+        shell: pwsh
+        run: |
+          $dir = Join-Path $HOME '.dsh/profiles/desktop'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          npm install --no-save --prefix $dir puppeteer-core@23.11.1
+      - name: Run tests
+        run: node test/all.mjs

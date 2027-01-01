@@ -24,7 +24,7 @@ import { BridgeRoutes } from './lib/bridge.js';
 
 export const name = 'dsh-phone-bridge';
 export const inject = ['tools'];
-export const version = '1.1.1';
+export const version = '1.2.0';
 
 const DEFAULTS = {
   adbPath: '',

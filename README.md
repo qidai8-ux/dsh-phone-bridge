@@ -2,6 +2,10 @@
 
 把一台 Android 手机接到 DeepSeek Harness 里：AI 能看屏幕、点、滑、输入、开关应用；你也可以用手机或电脑浏览器打开控制台自己操作。三条链路都支持——**USB 数据线**、**同一 Wi-Fi**、**手机 USB 网络共享**；配上内网穿透即可从公网访问。
 
+![桌面控制台](docs/screenshots/console-desktop.png)
+
+<img src="docs/screenshots/console-mobile.png" width="260" alt="手机端控制台">
+
 ## 它提供什么
 
 | 能力 | 入口 |
@@ -21,6 +25,7 @@ DSH 右侧栏可以打开一块手机镜像面板，**同时显示画面和 AI �
 - **失败也说明白**：动作被拒绝时显示 `✕ 点击 (99999, 1) — 坐标 (99999, 1) 超出屏幕范围`
 - **历史列表**：最近 20 条动作，带成败标记与耗时
 - **直接在面板里操作**：点画面 = 点击手机，拖动 = 滑动，还有 返回/桌面/多任务/唤醒 四个按钮
+- **未连接时也有引导**：侧边栏和控制台都会显示三步连接提示，并按常见错误（未授权、离线、锁屏）给出下一步。
 
 打开方式：会话标题栏右上角的 **📱** 按钮，或右侧栏标签页里的「手机」。
 
@@ -158,8 +163,14 @@ phone action=connect mode=pair host=192.168.1.20:37123 code=123456   # Android 1
 
 ```bash
 cd dsh-phone-bridge
-node test/all.mjs          # 116 项：解析/动作/坐标/鉴权/UX/面板/全链路（不需要真机）
+npm test                   # 跑 test/all.mjs：解析/动作/坐标/鉴权/UX/面板/全链路（不需要真机）
 node test/visual.mjs       # 控制台页面截图到 test/screens/（需控制台在运行）
 node test/auth.mjs         # 控制台鉴权隔离（需控制台在运行）
 node test/mirror-ui.mjs    # 侧边栏面板实测截图（需 DSH 在运行 + 手机已连）
 ```
+
+## 兼容性与 DSH 升级
+
+当前测试过的组合：**DeepSeek Harness `0.4.0-rc.2` + Node `23.11.0` + 本插件 `1.2.0`**。`package.json` 的 `dsh.engines.dsh` 为 `>=0.4.0-rc.2 <0.5.0`。
+
+DSH 更新后不一定要改代码，但要按清单做一遍冒烟检查（面板、两个工具、控制台、真机操作）。完整步骤见 [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md)。推送和 PR 会由 GitHub Actions 自动运行 `npm test`。

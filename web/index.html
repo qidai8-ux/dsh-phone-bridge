@@ -103,6 +103,7 @@ a:hover{text-decoration:underline}
 .empty{margin:auto;padding:8px 6px;max-width:430px;text-align:left}
 .empty h2{margin:0 0 6px;font-size:15px}
 .empty p{margin:0 0 10px;color:var(--muted);font-size:12.5px}
+.empty .empty-hint{margin:8px 0 10px;color:var(--text);font-size:13px}
 .empty ol{margin:0 0 14px;padding-left:20px;color:var(--muted);font-size:12.5px;line-height:1.9}
 .empty ol b{color:var(--text);font-weight:500}
 .empty-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -221,6 +222,7 @@ details.adv .row{margin-top:8px}
           </div>
           <div id="empty" class="empty hidden">
             <h2>未连接手机</h2>
+            <p id="emptyHint" class="empty-hint"></p>
             <p>按下面三步打开 USB 调试，插上数据线后点「重新检测」。</p>
             <ol>
               <li>手机 <b>设置 → 关于手机</b>，连点「版本号」7 次，开启开发者选项。</li>
@@ -344,7 +346,7 @@ details.adv .row{margin-top:8px}
     statusLine: $('statusLine'), btnLock: $('btnLock'), btnFull: $('btnFull'), stageWrap: $('stageWrap'),
     btnInfo: $('btnInfo'), btnApps: $('btnApps'), btnShot: $('btnShot'), screen: $('screen'),
     loading: $('loading'), paused: $('paused'), btnReconnect: $('btnReconnect'),
-    empty: $('empty'), btnEmptyRefresh: $('btnEmptyRefresh'), btnEmptyWireless: $('btnEmptyWireless'),
+    empty: $('empty'), emptyHint: $('emptyHint'), btnEmptyRefresh: $('btnEmptyRefresh'), btnEmptyWireless: $('btnEmptyWireless'),
     btnWake: $('btnWake'), txtInput: $('txtInput'), btnSend: $('btnSend'),
     wirelessHost: $('wirelessHost'), btnWireless: $('btnWireless'), btnUsb: $('btnUsb'),
     pairHost: $('pairHost'), pairCode: $('pairCode'), btnPair: $('btnPair'),
@@ -530,12 +532,26 @@ details.adv .row{margin-top:8px}
   }
 
   /** 只负责连接状态相关的顶栏与遮罩（renderInfo 与 SSE state 事件共用）。 */
+  function hintFor(reason) {
+    const text = String(reason || '');
+    if (/授权|unauthor/i.test(text)) return '请在手机上点「允许 USB 调试」。';
+    if (/锁屏|lock/i.test(text)) return '请先解锁手机，再重新连接。';
+    if (/离线|offline/i.test(text)) return '手机离线了：重新插线，或改用无线连接。';
+    if (/配对|pair/i.test(text)) return '检查 IP、配对端口和 6 位配对码后再试。';
+    if (/没有检测到手机|no devices|not found/i.test(text)) return '检查数据线和 USB 调试，或在右侧用无线连接。';
+    return '';
+  }
   function paintConn(ok, serial, reason) {
     state.serial = serial;
     state.reason = reason;
     el.stDot.className = 'dot ' + (ok ? 'ok' : 'bad'); el.stConn.textContent = ok ? '已连接' : '未连接';
     el.stConn.title = ok ? (serial ? '序列号 ' + serial : '') : (reason || '');
     el.empty.classList.toggle('hidden', ok);
+    if (el.emptyHint) {
+      const hint = ok ? '' : (hintFor(reason) || reason || '');
+      el.emptyHint.textContent = hint;
+      el.emptyHint.classList.toggle('hidden', !hint);
+    }
     // #paused 只由 setPaused 管：这里无条件把它隐藏，会让「画面已暂停」每 15 秒闪一下。
     // 画面已经在动但还没拿到机型时，别同时说「未连接」。
     if (ok && !state.device) el.stConn.textContent = '已连接 · 读取机型';

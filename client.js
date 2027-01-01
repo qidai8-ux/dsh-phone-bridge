@@ -71,6 +71,9 @@ window.__ModuleLoader__.load({
         WebkitUserDrag: 'none',
       },
       empty: { padding: 14, textAlign: 'center', fontSize: 12, lineHeight: 1.7, color: 'var(--dsw-alias-text-secondary)' },
+      guide: { display: 'flex', flexDirection: 'column', gap: 5, padding: 16, maxWidth: 280, textAlign: 'left', fontSize: 12, lineHeight: 1.6, color: 'var(--dsw-alias-text-secondary)' },
+      guideTitle: { color: 'var(--dsw-alias-text-primary)', fontWeight: 600, fontSize: 13, marginBottom: 2 },
+      guideReason: { marginTop: 4, fontSize: 11.5, wordBreak: 'break-word' },
       narrate: {
         display: 'flex',
         alignItems: 'flex-start',
@@ -203,6 +206,17 @@ window.__ModuleLoader__.load({
       }
       if (!res.ok || payload?.ok === false) throw new Error(payload?.error || `HTTP ${res.status}`);
       return payload;
+    }
+
+    // Turn the common adb failures into one short, actionable line.
+    function hintFor(reason) {
+      const text = String(reason || '');
+      if (/授权|unauthor/i.test(text)) return '在手机上点「允许 USB 调试」，再回来试。';
+      if (/锁屏|lock/i.test(text)) return '先解锁手机，再重新连接。';
+      if (/离线|offline/i.test(text)) return '重新插线，或改用无线连接。';
+      if (/配对|pair/i.test(text)) return '检查 IP、配对端口和 6 位配对码再试。';
+      if (/没有检测到手机|no devices|not found/i.test(text)) return '检查数据线和 USB 调试，或用无线连接。';
+      return '';
     }
 
     function Panel() {
@@ -381,12 +395,18 @@ window.__ModuleLoader__.load({
               })
             : h(
                 'div',
-                { style: S.empty },
-                !connected
-                  ? device?.reason || '没有检测到手机。插好数据线并打开 USB 调试，或在控制台里用无线连接。'
-                  : stale
+                connected || stale ? { style: S.empty } : { style: S.guide },
+                connected
+                  ? stale
                     ? '画面已暂停（手机可能锁屏了）。点「唤醒」试试。'
-                    : '正在获取画面…',
+                    : '正在获取画面…'
+                  : [
+                      h('div', { style: S.guideTitle }, '连接手机'),
+                      h('div', null, '1. 打开「开发者选项 → USB 调试」'),
+                      h('div', null, '2. 用数据线连电脑，手机上点「允许」'),
+                      h('div', null, '3. 无线或配对在控制台里操作'),
+                      h('div', { style: S.guideReason }, hintFor(device?.reason) || device?.reason || '没有检测到手机。请检查数据线和 USB 调试。'),
+                    ],
               ),
         ),
 
